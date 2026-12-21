@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-and-self-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Run unit tests
+        run: npm test
+      - name: Self-check repository with Veridence Action
+        uses: ./
+        with:
+          exclude-paths: 'node_modules,.git,tests'
+          fail-on-high: 'true'
+          min-score: '85'

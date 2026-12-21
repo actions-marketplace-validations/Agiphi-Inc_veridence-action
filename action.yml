@@ -1,0 +1,35 @@
+name: 'Veridence Code & Payment Verification'
+description: 'Deterministic M&A due diligence, Stripe webhook hygiene, copyleft license, and secret-boundary checks on every pull request.'
+author: 'Agiphi, Inc.'
+branding:
+  icon: 'shield'
+  color: 'blue'
+inputs:
+  path:
+    description: 'Repository root path to scan'
+    required: false
+    default: '.'
+  fail-on-high:
+    description: 'Fail the workflow step if any high-severity finding is detected (true/false)'
+    required: false
+    default: 'false'
+  min-score:
+    description: 'Minimum passing Veridence score from 0 to 100 (0 disables threshold failure)'
+    required: false
+    default: '0'
+  exclude-paths:
+    description: 'Comma-separated directory names to skip'
+    required: false
+    default: 'node_modules,.git,.venv,venv,dist,build,__pycache__,.next'
+outputs:
+  score:
+    description: 'Deterministic Veridence verification score (0-100)'
+  findings-count:
+    description: 'Total number of findings detected'
+  high-count:
+    description: 'Number of high-severity findings detected'
+  passed:
+    description: 'true if the check met configured thresholds, false otherwise'
+runs:
+  using: 'node20'
+  main: 'src/index.mjs'
