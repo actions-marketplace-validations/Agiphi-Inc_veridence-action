@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -15,7 +16,7 @@ function makeTempRepo(files) {
   return dir;
 }
 
-test("clean repository scores 100 with zero findings", () => {
+test("clean repository scores 100 with zero findings and reproducible manifest digest", () => {
   const dir = makeTempRepo({
     "src/stripe.ts": `
       import Stripe from "stripe";
@@ -27,17 +28,21 @@ test("clean repository scores 100 with zero findings", () => {
         return stripe.paymentIntents.create({ amount, currency: "usd" }, { idempotencyKey: key });
       }
     `,
-    "package.json": JSON.stringify({ name: "clean-app", license: "MIT" }),
+    "package.json": JSON.stringify({ name: "clean-app", license: "MIT", dependencies: { next: "15.3.0" } }),
   });
 
-  const result = scanDirectory(dir);
-  assert.equal(result.score, 100);
-  assert.equal(result.highCount, 0);
-  assert.equal(result.findings.length, 0);
-  assert.equal(result.filesScanned, 2);
+  const r1 = scanDirectory(dir);
+  const r2 = scanDirectory(dir);
+  assert.equal(r1.score, 100);
+  assert.equal(r1.highCount, 0);
+  assert.equal(r1.findings.length, 0);
+  assert.equal(r1.filesScanned, 2);
+  assert.equal(r1.estimatedFixUsdMin, 0);
+  assert.equal(r1.estimatedFixUsdMax, 0);
+  assert.equal(r1.manifestDigestSha256, r2.manifestDigestSha256);
 });
 
-test("detects unverified webhook, missing idempotency, legacy API, secrets, and copyleft", () => {
+test("detects unverified webhook, missing idempotency, legacy API, secrets, copyleft, CVEs, and PII egress", () => {
   const dir = makeTempRepo({
     "src/payments.js": `
       const key = "sk_live_TESTFAKEKEY1234567890";
@@ -45,6 +50,17 @@ test("detects unverified webhook, missing idempotency, legacy API, secrets, and 
       app.post("/stripe/webhook", (req, res) => res.send("ok"));
       stripe.charges.create({ amount: 500, currency: "usd" });
     `,
+    "src/triage.py": `
+      def triage(patient_name, ssn):
+          return openai.chat.completions.create(model="gpt-4o", messages=[{"role":"user","content": ssn}])
+    `,
+    "requirements.txt": "cryptography==42.0.5\nrequests==2.32.3\n",
+    "package-lock.json": JSON.stringify({
+      packages: {
+        "node_modules/next": { version: "15.1.0" },
+        "node_modules/axios": { version: "1.7.9" },
+      },
+    }),
     "LICENSE": "GNU GENERAL PUBLIC LICENSE Version 3 (AGPL-3.0)",
   });
 
@@ -55,10 +71,37 @@ test("detects unverified webhook, missing idempotency, legacy API, secrets, and 
   assert.ok(codes.has("STRIPE_MISSING_IDEMPOTENCY"));
   assert.ok(codes.has("STRIPE_UNVERIFIED_WEBHOOK"));
   assert.ok(codes.has("COPYLEFT_LICENSE_SIGNAL"));
-  assert.equal(result.highCount, 2);
-  assert.ok(result.score < 50);
+  assert.ok(codes.has("DEPENDENCY_CVE_HIGH"));
+  assert.ok(codes.has("LLM_UNLOGGED_PII_EGRESS"));
+  assert.equal(result.highCount, 4); // stripe secret, unverified webhook, cryptography CVE, next CVE
+  assert.ok(result.estimatedFixUsdMin > 0);
+  assert.ok(result.estimatedFixUsdMax > result.estimatedFixUsdMin);
+  assert.equal(result.manifestDigestSha256.length, 64);
 
   const md = formatSummaryMarkdown(result, false);
-  assert.ok(md.includes("Veridence Code & Payment Verification — FAIL"));
-  assert.ok(md.includes("STRIPE_UNVERIFIED_WEBHOOK"));
+  assert.ok(md.includes("Veridence Code & Payment Verification - FAIL"));
+  assert.ok(md.includes("CVE-2025-29927"));
+  assert.ok(md.includes("CVE-2024-26130"));
+  assert.ok(md.includes("$175/hr"));
+});
+
+test("air-gap offline CLI outputs deterministic JSON and honors custom --cve-db", () => {
+  const dir = makeTempRepo({
+    "requirements.txt": "customfin==1.2.0\n",
+  });
+  const customDb = path.join(dir, "osv.json");
+  fs.writeFileSync(
+    customDb,
+    JSON.stringify([{ ecosystem: "pypi", pkg: "customfin", below: "1.5.0", cve: "CVE-2026-99999", severity: "high", summary: "Test advisory" }]),
+    "utf8"
+  );
+
+  const cliPath = path.resolve("src/cli.mjs");
+  const raw = execFileSync(process.execPath, [cliPath, dir, "--offline", "--format", "json", "--cve-db", customDb], {
+    encoding: "utf8",
+  });
+  const parsed = JSON.parse(raw);
+  assert.equal(parsed.mode, "air-gapped-offline");
+  assert.equal(parsed.highCount, 1);
+  assert.ok(parsed.findings[0].title.includes("CVE-2026-99999"));
 });

@@ -1,60 +1,60 @@
-# Veridence Code & Payment Verification (GitHub Action)
+# Veridence Code, CVE & Payment Verification (GitHub Action + Air-Gapped Offline CLI)
 
-Deterministic technical due diligence, Stripe payment/webhook hygiene, copyleft license, and secret-boundary verification on every pull request — running **100% locally inside your GitHub Actions runner** with zero external code upload.
+In capital markets, determinism is the entry bar. Veridence runs fixed, reproducible static rules over any repository with zero LLM calls, zero token limits, zero outbound network requirements, and a published `$175/hr` remediation formula backed by a SHA-256 evidence manifest.
 
-Built by [Agiphi, Inc.](https://agiphi.com) · [Veridence for GitHub](https://www.veridence.agiphi.com/github) · [Sample Evidence Pack](https://www.veridence.agiphi.com/sample-report)
+Every run on the same commit SHA produces bit-for-bit identical findings and dollar ranges.
 
-## What It Checks
+## What It Verifies Deterministically
+- **Payment & Webhook Integrity:** Unverified Stripe webhook handlers (missing `constructEvent`), missing `idempotencyKey` on payment/refund mutations, legacy pinned Stripe API versions (`<2024`).
+- **Codebase-Level CVEs (Offline Lockfile Matcher):** Deterministic pinned dependency checks across `package-lock.json`, `package.json`, `requirements.txt`, and `go.mod` using a bundled offline advisory index or your own local OSV JSON file via `--cve-db`.
+- **Secret & AI/PII Boundaries:** Hardcoded live Stripe keys (`sk_live_*`, `rk_live_*`, `whsec_*`), committed PEM private keys, AWS access keys, and external LLM calls adjacent to sensitive PII/payment fields without redaction guards.
+- **Open-Source Copyleft Exposure:** GPL / AGPL license signals across manifests and license files.
+- **Tamper-Evident Evidence & Published Cost Formula:** Every finding carries published remediation hour ranges at `$175/hr` (`veridence.agiphi.com/methodology`) and a deterministic SHA-256 manifest digest.
 
-| Check Code | Severity | What It Catches |
-|---|---|---|
-| `STRIPE_SECRET_IN_CODE` | `HIGH` | Committed live Stripe keys (`sk_live_`, `rk_live_`, `whsec_`) |
-| `STRIPE_UNVERIFIED_WEBHOOK` | `HIGH` | Stripe webhook handlers without `constructEvent` signature verification |
-| `PRIVATE_KEY_COMMITTED` | `HIGH` | Committed RSA / EC / OpenSSH private key blocks |
-| `AWS_ACCESS_KEY_COMMITTED` | `HIGH` | Hardcoded AWS Access Key IDs (`AKIA...`) |
-| `STRIPE_LEGACY_API_VERSION` | `MEDIUM` | Pinned Stripe API versions older than 2024 |
-| `STRIPE_MISSING_IDEMPOTENCY` | `MEDIUM` | Stripe payment, charge, transfer, or refund mutations without `idempotencyKey` |
-| `COPYLEFT_LICENSE_SIGNAL` | `MEDIUM` | Strong copyleft (`GPL`/`AGPL`) references in manifests or license files for M&A review |
+---
 
-## Quick Start
+## Mode 1: Air-Gapped Offline CLI (Zero Outbound Network)
 
-Add `.github/workflows/veridence.yml` to any repository:
+Built for M&A clean rooms, VDR virtual machines, and regulated financial VPCs where proprietary code cannot cross a third-party model boundary:
+
+```bash
+# Run directly with Node 20 (zero npm installs, zero network sockets)
+node src/cli.mjs /path/to/target-repo --offline --format markdown
+
+# Write full JSON evidence manifest + SHA-256 digest
+node src/cli.mjs /path/to/target-repo --offline --format json --out manifest.json
+
+# Supply a custom local OSV/advisory JSON bundle inside an air-gapped environment
+node src/cli.mjs /path/to/target-repo --offline --cve-db /cleanroom/osv-advisories.json --fail-on-high
+```
+
+### Air-Gapped Docker Container (`--network=none`)
+```bash
+docker build -f Dockerfile.airgap -t veridence-airgap .
+docker run --rm --network=none -v "$PWD:/repo:ro" veridence-airgap /repo --offline --format markdown
+```
+
+---
+
+## Mode 2: GitHub Actions Workflow
 
 ```yaml
 name: Veridence Verification
-on: [pull_request, push]
+on: [pull_request]
 
 jobs:
   veridence:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: Agiphi-Inc/veridence-action@v1
+      - uses: Agiphi-Inc/veridence-action@v1.1.0
         with:
+          path: '.'
           fail-on-high: 'true'
           min-score: '80'
 ```
 
-## Inputs
-
-| Input | Default | Description |
-|---|---|---|
-| `path` | `.` | Repository root path to scan |
-| `fail-on-high` | `false` | Fail the workflow step if any `HIGH` finding is detected |
-| `min-score` | `0` | Minimum passing score (`0–100`; `0` disables threshold failure) |
-| `exclude-paths` | `node_modules,.git,.venv,venv,dist,build,__pycache__,.next` | Comma-separated directory names to skip |
-
-## Outputs
-
-- `score`: Deterministic Veridence score (`0–100`)
-- `findings-count`: Total number of findings
-- `high-count`: Number of `HIGH` severity findings
-- `passed`: `true` or `false`
-
-## Full M&A Diligence & Continuous Org-Wide Verification
-
-For full investor-grade PDF evidence packs, Slack alerts, Stripe Dashboard inspection, and continuous multi-repo diligence watches, see **[Veridence by Agiphi](https://www.veridence.agiphi.com/github)** or contact `contact@agiphi.com`.
-
-## License
-
-MIT — see [LICENSE](./LICENSE).
+## Links
+- **Why Deterministic Verification Beats AI Code Review in Capital Markets:** https://www.veridence.agiphi.com/deterministic-vs-ai
+- **Published Methodology & Cost Formula:** https://www.veridence.agiphi.com/methodology
+- **Veridence for GitHub, Slack & Stripe:** https://www.veridence.agiphi.com

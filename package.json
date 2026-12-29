@@ -1,9 +1,12 @@
 {
   "name": "veridence-action",
-  "version": "1.0.0",
-  "private": true,
+  "version": "1.1.0",
+  "description": "Deterministic M&A due diligence, offline CVE checks, Stripe payment hygiene, and air-gapped CLI verification by Agiphi, Inc.",
   "type": "module",
-  "description": "Deterministic M&A technical due diligence, Stripe integration hygiene, copyleft license, and secret-boundary verification for GitHub Actions.",
+  "main": "src/index.mjs",
+  "bin": {
+    "veridence-airgap": "src/cli.mjs"
+  },
   "scripts": {
     "test": "node --test tests/*.test.mjs"
   },

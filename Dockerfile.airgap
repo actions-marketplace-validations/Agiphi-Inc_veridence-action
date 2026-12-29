@@ -1,0 +1,12 @@
+# Veridence Air-Gap Container (Zero Outbound Network Required)
+# Build: docker build -f Dockerfile.airgap -t veridence-airgap .
+# Run:   docker run --rm --network=none -v "$PWD:/repo:ro" veridence-airgap /repo --offline --format markdown
+FROM node:20-alpine
+
+WORKDIR /opt/veridence
+COPY package.json ./
+COPY src ./src
+
+RUN chmod +x /opt/veridence/src/cli.mjs
+ENTRYPOINT ["node", "/opt/veridence/src/cli.mjs"]
+CMD ["/repo", "--offline", "--format", "markdown"]
