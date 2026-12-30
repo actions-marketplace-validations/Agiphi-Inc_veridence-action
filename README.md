@@ -54,6 +54,20 @@ jobs:
           min-score: '80'
 ```
 
+## Honest Scope: Open-Source Baseline CLI vs. Full Clean-Room Bundle
+
+This repository (`veridence-action`) is the **free, zero-dependency baseline scanner** (MIT). It runs strictly offline with zero npm packages and zero network calls, covering 10 high-signal static checks (Stripe payment/webhook hygiene, hardcoded secrets, LLM PII egress, copyleft text signals, and lockfile CVE matching against a small bundled index or your own `--cve-db` JSON file).
+
+| Capability | Open-Source Baseline (`veridence-action`) | Full Commercial Air-Gap Bundle (`veridence-airgap`) |
+| :--- | :--- | :--- |
+| **Zero-egress (`--network=none`)** | Yes (zero npm dependencies, zero network calls) | Yes (fail-closed offline container, zero outbound sockets) |
+| **Code analysis** | 10 regex/text baseline checks | Full Python `ast` + `tree-sitter` JS/TS + IaC + IAM policy ruleset |
+| **CVE & licence database** | 16 bundled CVEs (extensible via `--cve-db`) | Bundled offline OSV SQLite index (PyPI, npm, Go) + SPDX licence rules |
+| **Team / bus-factor analysis** | Not included | Local `.git` Shannon commit entropy & key-person concentration |
+| **Deliverables** | Markdown / JSON + SHA-256 digest | IC-ready **PDF VDR Evidence Pack**, CSV, JSON & SHA-256 manifest |
+
+For M&A clean rooms, regulated banks, or PE deal teams that need the full offline engine (`.tar.gz` container image + SHA-256 verification checksum + updated offline OSV bundle), contact `contact@agiphi.com`.
+
 ## Links
 - **Why Deterministic Verification Beats AI Code Review in Capital Markets:** https://www.veridence.agiphi.com/deterministic-vs-ai
 - **Published Methodology & Cost Formula:** https://www.veridence.agiphi.com/methodology
